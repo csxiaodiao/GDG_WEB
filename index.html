@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Google DevFest Workshop - Chrome DevTools MCP Server</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-color: #4285F4;
+            --secondary-color: #34A853;
+            --accent-color: #FBBC05;
+            --text-color: #202124;
+            --bg-color: #FFFFFF;
+            --card-bg: #F8F9FA;
+            --gradient-1: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --gradient-2: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            --gradient-3: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+            color: var(--text-color);
+            background: var(--bg-color);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* 导航栏 */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+            padding: 1rem 0;
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 2rem;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: bold;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: var(--text-color);
+            font-weight: 500;
+            transition: color 0.3s;
+            cursor: pointer;
+        }
+
+        .nav-links a:hover,
+        .nav-links a.active {
+            color: var(--primary-color);
+        }
+
+        /* 主内容区域 */
+        main {
+            margin-top: 80px;
+            min-height: calc(100vh - 80px);
+        }
+
+        .page {
+            display: none;
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* 首页样式 */
+        .hero {
+            background: var(--gradient-1);
+            color: white;
+            padding: 6rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+            animation: rotate 20s linear infinite;
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 1;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .hero h1 {
+            font-size: 3.5rem;
+            margin-bottom: 1rem;
+            animation: slideUp 0.8s ease-out;
+        }
+
+        .hero p {
+            font-size: 1.3rem;
+            margin-bottom: 2rem;
+            opacity: 0.95;
+            animation: slideUp 0.8s ease-out 0.2s both;
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .cta-button {
+            display: inline-block;
+            padding: 1rem 2.5rem;
+            background: white;
+            color: var(--primary-color);
+            text-decoration: none;
+            border-radius: 50px;
+            font-weight: bold;
+            transition: transform 0.3s, box-shadow 0.3s;
+            animation: slideUp 0.8s ease-out 0.4s both;
+        }
+
+        .cta-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        /* 卡片网格 */
+        .cards-grid {
+            max-width: 1200px;
+            margin: 4rem auto;
+            padding: 0 2rem;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 2.5rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s, box-shadow 0.3s;
+            cursor: pointer;
+        }
+
+        .card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+        }
+
+        .card-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+
+        .card h2 {
+            color: var(--primary-color);
+            margin-bottom: 1rem;
+            font-size: 1.8rem;
+        }
+
+        .card p {
+            color: #666;
+            line-height: 1.8;
+        }
+
+        /* 内容页面样式 */
+        .content-page {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 4rem 2rem;
+        }
+
+        .content-page h1 {
+            font-size: 2.5rem;
+            margin-bottom: 2rem;
+            background: var(--gradient-1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .content-page h2 {
+            font-size: 2rem;
+            margin: 2rem 0 1rem;
+            color: var(--primary-color);
+        }
+
+        .content-page p {
+            margin-bottom: 1.5rem;
+            line-height: 1.8;
+            color: #555;
+        }
+
+        .content-page ul {
+            margin-left: 2rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .content-page li {
+            margin-bottom: 0.8rem;
+            line-height: 1.8;
+        }
+
+        /* 个人信息卡片 */
+        .profile-card {
+            background: var(--gradient-3);
+            color: white;
+            border-radius: 20px;
+            padding: 3rem;
+            margin: 2rem 0;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .profile-card h2 {
+            color: white;
+            margin-bottom: 1.5rem;
+        }
+
+        .profile-info {
+            display: grid;
+            gap: 1rem;
+        }
+
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .info-item strong {
+            min-width: 100px;
+        }
+
+        /* 页脚 */
+        footer {
+            background: var(--text-color);
+            color: white;
+            text-align: center;
+            padding: 2rem;
+            margin-top: 4rem;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .hero h1 {
+                font-size: 2.5rem;
+            }
+
+            .hero p {
+                font-size: 1.1rem;
+            }
+
+            .nav-links {
+                gap: 1rem;
+                font-size: 0.9rem;
+            }
+
+            .cards-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav>
+        <div class="nav-container">
+            <div class="logo">DevFest Workshop</div>
+            <ul class="nav-links">
+                <li><a href="#" class="nav-link active" data-page="home">首页</a></li>
+                <li><a href="#" class="nav-link" data-page="gdg">GDG & DevFest</a></li>
+                <li><a href="#" class="nav-link" data-page="devtools">DevTools MCP</a></li>
+                <li><a href="#" class="nav-link" data-page="about">关于我</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- 主内容 -->
+    <main>
+        <!-- 首页 -->
+        <section id="home" class="page active">
+            <div class="hero">
+                <div class="hero-content">
+                    <h1>🚀 Google DevFest Workshop</h1>
+                    <p>探索 Chrome DevTools MCP Server 的无限可能</p>
+                    <a href="#" class="cta-button" onclick="showPage('devtools'); return false;">开始探索</a>
+                </div>
+            </div>
+
+            <div class="cards-grid">
+                <div class="card" onclick="showPage('gdg')">
+                    <div class="card-icon">🌍</div>
+                    <h2>GDG & DevFest</h2>
+                    <p>了解 Google Developer Groups 和 DevFest 活动的历史、使命和全球影响力。探索开发者社区如何通过技术连接世界。</p>
+                </div>
+                <div class="card" onclick="showPage('devtools')">
+                    <div class="card-icon">🛠️</div>
+                    <h2>DevTools MCP</h2>
+                    <p>深入了解 Chrome DevTools MCP Server 的强大功能，学习如何通过 MCP 协议实现浏览器自动化、性能分析和调试。</p>
+                </div>
+                <div class="card" onclick="showPage('about')">
+                    <div class="card-icon">👨‍💻</div>
+                    <h2>关于我</h2>
+                    <p>认识本次 Workshop 的参与者，了解我的背景、技能和联系方式。让我们一起交流学习！</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- GDG & DevFest 页面 -->
+        <section id="gdg" class="page">
+            <div class="content-page">
+                <h1>🌍 GDG & DevFest</h1>
+
+                <h2>什么是 GDG？</h2>
+                <p>
+                    Google Developer Groups (GDG) 是一个面向开发者的全球性社区组织，由对 Google 开发者技术感兴趣的开发者自发组成。
+                    GDG 致力于为开发者提供一个学习、分享和协作的平台，促进技术交流和知识传播。
+                </p>
+
+                <h2>DevFest 活动</h2>
+                <p>
+                    DevFest 是 GDG 社区每年举办的最大型活动，通常在秋季举行。这是一个面向所有开发者的技术盛会，
+                    涵盖了 Android、Web、Cloud、AI/ML 等多个技术领域。DevFest 为开发者提供了：
+                </p>
+                <ul>
+                    <li>📚 技术讲座和 Workshop，学习最新的开发技术和最佳实践</li>
+                    <li>🤝 与业界专家和同行开发者面对面交流的机会</li>
+                    <li>💡 了解 Google 最新技术和产品动态</li>
+                    <li>🎯 实践动手环节，将理论知识转化为实际技能</li>
+                    <li>🌐 扩展专业网络，结识志同道合的开发者</li>
+                </ul>
+
+                <h2>全球影响力</h2>
+                <p>
+                    DevFest 活动在全球超过 100 个国家和地区举办，每年吸引数十万开发者参与。
+                    从硅谷到北京，从伦敦到孟买，世界各地的开发者都在 DevFest 中分享知识、交流经验、共同成长。
+                </p>
+
+                <h2>本次 Workshop</h2>
+                <p>
+                    本次 Workshop 聚焦于 Chrome DevTools MCP Server，这是一个创新的工具，
+                    将 Chrome DevTools 的强大功能通过 MCP (Model Context Protocol) 协议暴露出来，
+                    让开发者能够以编程方式控制浏览器、进行自动化测试和性能分析。
+                </p>
+            </div>
+        </section>
+
+        <!-- DevTools MCP 页面 -->
+        <section id="devtools" class="page">
+            <div class="content-page">
+                <h1>🛠️ Chrome DevTools MCP Server</h1>
+
+                <h2>什么是 MCP？</h2>
+                <p>
+                    MCP (Model Context Protocol) 是一个开放协议，用于连接 AI 模型和外部工具。
+                    它允许 AI 助手访问和操作各种工具和服务，扩展 AI 的能力边界。
+                </p>
+
+                <h2>Chrome DevTools MCP Server</h2>
+                <p>
+                    Chrome DevTools MCP Server 将 Chrome 浏览器的开发者工具功能通过 MCP 协议暴露出来，
+                    使得 AI 助手能够直接控制浏览器、执行自动化任务、进行性能分析等。
+                </p>
+
+                <h2>核心功能</h2>
+                <ul>
+                    <li><strong>页面导航：</strong>控制浏览器打开、关闭、刷新页面</li>
+                    <li><strong>元素操作：</strong>点击、输入、悬停等交互操作</li>
+                    <li><strong>页面快照：</strong>获取页面结构和可访问性信息</li>
+                    <li><strong>性能分析：</strong>记录和分析页面性能指标</li>
+                    <li><strong>网络监控：</strong>查看网络请求和响应</li>
+                    <li><strong>控制台交互：</strong>执行 JavaScript 代码和查看日志</li>
+                    <li><strong>截图功能：</strong>捕获页面或元素的截图</li>
+                </ul>
+
+                <h2>应用场景</h2>
+                <ul>
+                    <li>🤖 <strong>自动化测试：</strong>通过 AI 助手编写和执行端到端测试</li>
+                    <li>🔍 <strong>网页调试：</strong>AI 辅助诊断和修复网页问题</li>
+                    <li>📊 <strong>性能优化：</strong>自动分析页面性能并提供优化建议</li>
+                    <li>🎨 <strong>UI 开发：</strong>实时调整样式和布局</li>
+                    <li>📝 <strong>内容提取：</strong>从网页中提取结构化数据</li>
+                </ul>
+
+                <h2>技术优势</h2>
+                <p>
+                    Chrome DevTools MCP Server 的优势在于它将强大的浏览器控制能力与 AI 的智能决策能力相结合。
+                    开发者可以通过自然语言与 AI 交互，AI 则能够理解意图并执行相应的浏览器操作，
+                    大大提高了开发效率和自动化程度。
+                </p>
+
+                <h2>学习资源</h2>
+                <p>
+                    在本次 Workshop 中，我们深入学习了 MCP 协议的工作原理、Chrome DevTools 的 API 使用，
+                    以及如何将两者结合实现强大的自动化功能。通过实践项目，我们掌握了如何利用这个工具
+                    解决实际开发中的问题。
+                </p>
+            </div>
+        </section>
+
+        <!-- 关于我页面 -->
+        <section id="about" class="page">
+            <div class="content-page">
+                <h1>👨‍💻 关于我</h1>
+
+                <div class="profile-card">
+                    <h2>个人信息</h2>
+                    <div class="profile-info">
+                        <div class="info-item">
+                            <strong>姓名：</strong>
+                            <span>开发者</span>
+                        </div>
+                        <div class="info-item">
+                            <strong>职业：</strong>
+                            <span>全栈开发工程师</span>
+                        </div>
+                        <div class="info-item">
+                            <strong>兴趣爱好：</strong>
+                            <span>前端开发、AI 技术、开源项目、技术分享</span>
+                        </div>
+                        <div class="info-item">
+                            <strong>联系方式：</strong>
+                            <span>developer@example.com</span>
+                        </div>
+                    </div>
+                </div>
+
+                <h2>技术背景</h2>
+                <p>
+                    我是一名热爱技术的全栈开发工程师，专注于 Web 开发和 AI 技术的应用。
+                    我对新技术充满好奇心，喜欢探索前沿技术并将其应用到实际项目中。
+                </p>
+
+                <h2>参与 DevFest 的收获</h2>
+                <p>
+                    通过参加本次 Google DevFest Workshop，我深入了解了 Chrome DevTools MCP Server 的强大功能。
+                    这个工具让我看到了 AI 与浏览器自动化结合的巨大潜力，为我的开发工作提供了新的思路和工具。
+                </p>
+                <p>
+                    Workshop 中的实践环节特别有价值，通过动手操作，我不仅掌握了 MCP 协议的使用方法，
+                    还学会了如何利用 AI 助手进行高效的网页开发和调试。这些技能将极大地提升我的工作效率。
+                </p>
+
+                <h2>未来展望</h2>
+                <p>
+                    我希望能够继续深入学习 MCP 协议和相关技术，探索更多 AI 与开发工具结合的可能性。
+                    同时，我也希望能够将学到的知识分享给更多的开发者，共同推动技术社区的发展。
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <!-- 页脚 -->
+    <footer>
+        <p>&copy; 2024 Google DevFest Workshop - Chrome DevTools MCP Server. All rights reserved.</p>
+    </footer>
+
+    <script>
+        // 页面切换功能
+        function showPage(pageId) {
+            // 隐藏所有页面
+            document.querySelectorAll('.page').forEach(page => {
+                page.classList.remove('active');
+            });
+
+            // 显示目标页面
+            document.getElementById(pageId).classList.add('active');
+
+            // 更新导航链接状态
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('data-page') === pageId) {
+                    link.classList.add('active');
+                }
+            });
+
+            // 滚动到顶部
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // 导航链接点击事件
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const pageId = link.getAttribute('data-page');
+                showPage(pageId);
+            });
+        });
+    </script>
+</body>
+</html>
